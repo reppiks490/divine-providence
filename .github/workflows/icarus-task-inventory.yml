@@ -56,11 +56,14 @@ jobs:
           set -euo pipefail
           mkdir -p output
           repo=reppiks490/Icarus-engine
+          report_path=automation_intelligence/cl_lab/federation_health.json
           commit=$(gh api "repos/$repo/commits/main" --jq '.sha')
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          jq -n --arg repo "$repo" --arg commit "$commit" --arg path "$report_path" \
+            '{repository: $repo, commit: $commit, path: $path}' > output/federation-source.json
           gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$repo/contents/automation_intelligence/cl_lab/federation_health.json?ref=$commit" \
+            "repos/$repo/contents/$report_path?ref=$commit" \
             > "$RUNNER_TEMP/federation_health.json"
           mv "$RUNNER_TEMP/federation_health.json" output/federation_health.json
 
