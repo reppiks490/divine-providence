@@ -191,3 +191,13 @@ Activation requires the workflow to land on `main` and existing repository polic
 to permit publication. If branch rules or token policy deny writes, retain the
 failure evidence and resolve it with the repository owner; the Observatory does
 not relax those settings automatically.
+
+## Cross-repository task inventory
+
+Run **Icarus task inventory** from GitHub Actions or use the command below.
+
+```sh
+gh workflow run icarus-task-inventory.yml --repo reppiks490/divine-providence --ref main
+```
+
+Download the run artifact and open `inventory.html` locally to search issues, linked fixes, and PR check results across the twelve configured repositories. The run includes the machine-readable inventory and records the source Observatory run ID, attempt, conclusion, and commit. It selects the newest completed main-branch push, scheduled, or manually dispatched Observatory run, including failed runs. The artifact retains the native validation report when available. Missing evidence or a partial repository read makes the workflow fail and preserves the available files for inspection. Artifacts expire after 14 days.
