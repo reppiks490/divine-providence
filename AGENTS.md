@@ -13,6 +13,9 @@ Before making claims about data availability, provider access, freshness, market
 - `docs/agent-handoffs/DATA_GAP_LEDGER.md`
 - `automation_intelligence/sentinel/data_health.json`
 - `automation_intelligence/manifest.json`
+- `automation_intelligence/cl_lab/federation_health.json` for the recorded federation verdict, reasons and observation time
+
+The task inventory reads the verdict at an immutable Engine revision. The [Observatory guide](docs/ICARUS_OBSERVATORY.md#cross-repository-task-inventory) describes the retained evidence. The ASCENSION sibling manifest export schema describes structural conformance within its subsystem. Its `$id` is a schema identifier. Use a pinned repository revision and the schema file path when sharing it.
 
 This repository contributes independent research/evidence surfaces. In particular, `.github/workflows/icarus-institution.yml` researches owned CSV corpora and public official-announcement feeds, while `.github/workflows/icarus-observatory.yml` produces system/observatory evidence. `scripts/institution/sources.py` currently reads official Federal Reserve, ECB, and SEC announcement feeds. Preserve those source identities and first-observation timing rules.
 
