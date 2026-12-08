@@ -201,3 +201,5 @@ gh workflow run icarus-task-inventory.yml --repo reppiks490/divine-providence --
 ```
 
 Download the run artifact and open `inventory.html` locally to search issues, linked fixes, and PR check results across the twelve configured repositories. The run includes the machine-readable inventory and records the source Observatory run ID, attempt, conclusion, and commit. It selects the newest completed main-branch push, scheduled, or manually dispatched Observatory run, including failed runs. The artifact retains the native validation report when available. Missing evidence or a partial repository read makes the workflow fail and preserves the available files for inspection. Artifacts expire after 14 days.
+
+The inventory also reads the Engine monitor report at a pinned revision of Engine main. The artifact includes the original `federation_health.json`. Its observation time, reasons, Engine revision, and SHA-256 appear in the inventory. A recorded RED or UNKNOWN remains visible even when all subsystem tests pass. A missing or malformed evidence input fails the collection and the artifact keeps the available results.
