@@ -1,5 +1,12 @@
 # Validation
 
+A full run writes `provenance/validation_report.json`. To run selected suites, use
+`python -m divine_providence.validate --systems nexus aion`. This writes
+`provenance/validation_report.partial.json` and preserves the last full report.
+Both reports include the requested and omitted systems in `scope`. Each run
+checks the registered cross-system connections.
+
+
 ## 1. Candidate-version test matrix (selection evidence)
 
 Every extracted project root in the corpus that ships tests was run once, before any repair
