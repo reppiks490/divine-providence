@@ -91,6 +91,7 @@ jobs:
           fi
 
       - name: Retain inventory and available evidence
+        id: inventory_upload
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -98,3 +99,84 @@ jobs:
           path: output/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Check out the reviewed archive and report contract
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: reppiks490/icarus-owner-actions
+          ref: ed509097eb60901163c36badb57fe2c549a495ce # Owner Actions PR 178
+          path: archive-contract
+          persist-credentials: false
+
+      - name: Check out the reviewed dashboard adapter
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: reppiks490/Icarus
+          ref: 85a069f6c45273c8a6c2ce350b23a9129d80eb76
+          path: dashboard-contract
+          sparse-checkout: icarus_engine/icarus_ii.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify the uploaded revision through SQLite, report and dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.inventory_upload.outputs.artifact-id }}
+          PYTHONPATH: archive-contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          endpoint="repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
+          gh api "$endpoint" > "$RUNNER_TEMP/inventory-contract-metadata.json"
+          gh api "$endpoint/zip" > "$RUNNER_TEMP/inventory-contract.zip"
+          export EXPECTED_HEAD="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .head_sha)"
+          python3 - <<'PY'
+          import importlib.util
+          import json
+          import os
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+
+          from coordination_fabric import archive_report, inventory_archive, inventory_impact
+
+          inputs = Path(os.environ["RUNNER_TEMP"])
+          expected = {
+              "artifact_id": int(os.environ["ARTIFACT_ID"]),
+              "run_id": int(os.environ["GITHUB_RUN_ID"]),
+              "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              "run_head": os.environ["EXPECTED_HEAD"],
+          }
+          with TemporaryDirectory(prefix="divine-inventory-contract-") as tmp:
+              database = Path(tmp) / "inventory.sqlite"
+              receipt = inventory_archive.import_archive(
+                  inputs / "inventory-contract.zip",
+                  inputs / "inventory-contract-metadata.json",
+                  database,
+              )
+              if any(receipt[field] != value for field, value in expected.items()):
+                  raise ValueError("uploaded inventory does not belong to the current run")
+              report = archive_report.report_for(database, expected["artifact_id"])
+              checked = inventory_impact.check_report(report, expected_receipt=receipt)
+              spec = importlib.util.spec_from_file_location(
+                  "reviewed_icarus_ii", "dashboard-contract/icarus_engine/icarus_ii.py"
+              )
+              adapter = importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(adapter)
+              core = report["repositories"][inventory_impact.CORE]
+              rows = core.get("open_prs", [])
+              builds = [{"verification_ref": {
+                  "repository": inventory_impact.CORE, "number": row["number"], "head": row["head"]
+              }} for row in rows]
+              absent = max((row["number"] for row in rows), default=0) + 1
+              builds.append({"verification_ref": {
+                  "repository": inventory_impact.CORE, "number": absent, "head": expected["run_head"]
+              }})
+              joined = adapter.attach_operator_evidence({"builds": builds}, report)
+              actual = [build["check_observation"]["result"] for build in joined["builds"]]
+              absent_result = ("PR not uniquely observed" if core["coverage"] == "observed"
+                               else "Repository coverage unavailable")
+              if actual != [row["status"] for row in rows] + [absent_result]:
+                  raise ValueError("dashboard did not reproduce the archive's exact-head statuses")
+              print(json.dumps({**checked, "exact_head_observations": len(rows)}, sort_keys=True))
+          PY
