@@ -1,0 +1,100 @@
+name: Icarus task inventory
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/icarus-task-inventory.yml'
+
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+  checks: read
+  statuses: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the reviewed inventory reader
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: reppiks490/icarus-owner-actions
+          ref: 8269ad017e4483b04eea0c77033e35797241b31f # Owner Actions PR 169
+          path: reader
+          persist-credentials: false
+
+      - name: Select the latest completed Observatory run on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          for event in push schedule workflow_dispatch; do
+            gh api "repos/reppiks490/divine-providence/actions/workflows/icarus-observatory.yml/runs?branch=main&event=$event&status=completed&per_page=1" \
+              --jq '.workflow_runs[] | {id, run_attempt, event, created_at, conclusion, head_sha, html_url}'
+          done > "$RUNNER_TEMP/observatory-runs.jsonl"
+          jq -es 'max_by(.created_at, .id) | select(.id != null)' \
+            "$RUNNER_TEMP/observatory-runs.jsonl" > output/observatory-source.json
+          run_id=$(jq -r '.id' output/observatory-source.json)
+          attempt=$(jq -r '.run_attempt' output/observatory-source.json)
+          gh run download "$run_id" --repo reppiks490/divine-providence \
+            --name "icarus-observatory-$run_id-$attempt" --dir "$RUNNER_TEMP/observatory"
+          cp "$RUNNER_TEMP/observatory/validation_report.json" output/validation_report.json
+
+      - name: Read the Engine federation report at an immutable revision
+        id: federation
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          repo=reppiks490/Icarus-engine
+          report_path=automation_intelligence/cl_lab/federation_health.json
+          commit=$(gh api "repos/$repo/commits/main" --jq '.sha')
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          jq -n --arg repo "$repo" --arg commit "$commit" --arg path "$report_path" \
+            '{repository: $repo, commit: $commit, path: $path}' > output/federation-source.json
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$repo/contents/$report_path?ref=$commit" \
+            > "$RUNNER_TEMP/federation_health.json"
+          mv "$RUNNER_TEMP/federation_health.json" output/federation_health.json
+
+      - name: Build the offline inventory
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENGINE_COMMIT: ${{ steps.federation.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          PYTHONPATH=reader python3 -m coordination_fabric.tasks \
+            --hub-report output/validation_report.json \
+            --federation-report output/federation_health.json --engine-commit "$ENGINE_COMMIT" \
+            --json output/inventory.json --html output/inventory.html
+
+      - name: Summarize coverage
+        if: ${{ !cancelled() && hashFiles('output/inventory.json') != '' }}
+        run: |
+          jq -r '"Read \(.repositories|length) repositories. Collected \([.repositories[][]]|length) open issues and pull requests. Repository errors: \(.errors|length)."' output/inventory.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r 'if .federationEvidence then "Recorded federation health: **\(.federationEvidence.verdict)** at \(.federationEvidence.checkedAt)." else "Federation evidence unavailable." end' output/inventory.json >> "$GITHUB_STEP_SUMMARY"
+          if [[ -s output/observatory-source.json ]]; then
+            jq -r '"[Observatory run \(.id), attempt \(.run_attempt)](\(.html_url)) finished with \(.conclusion) on `\(.head_sha)`."' output/observatory-source.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Retain inventory and available evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: icarus-task-inventory-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 14

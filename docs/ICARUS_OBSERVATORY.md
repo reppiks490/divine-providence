@@ -191,3 +191,17 @@ Activation requires the workflow to land on `main` and existing repository polic
 to permit publication. If branch rules or token policy deny writes, retain the
 failure evidence and resolve it with the repository owner; the Observatory does
 not relax those settings automatically.
+
+## Cross-repository task inventory
+
+Run **Icarus task inventory** from GitHub Actions or use the command below.
+
+```sh
+gh workflow run icarus-task-inventory.yml --repo reppiks490/divine-providence --ref main
+```
+
+Download the run artifact and open `inventory.html` locally to search issues, linked fixes, and PR check results across the twelve configured repositories. The run includes the machine-readable inventory and records the source Observatory run ID, attempt, conclusion, and commit. It selects the newest completed main-branch push, scheduled, or manually dispatched Observatory run, including failed runs. The artifact retains the native validation report when available. Missing evidence or a partial repository read makes the workflow fail and preserves the available files for inspection. Artifacts expire after 14 days.
+
+The inventory also reads the Engine monitor report at a pinned revision of Engine main. The artifact includes the original `federation_health.json`. Its observation time, reasons, Engine revision, and SHA-256 appear in the inventory. A recorded RED or UNKNOWN remains visible even when all subsystem tests pass. A missing or malformed evidence input fails the collection and the artifact keeps the available results.
+
+Once the workflow resolves Engine main, `federation-source.json` records the repository, full commit and report path in the artifact. Use that record to inspect the exact revision even when the report download fails or its contents are rejected. If main could not be resolved, the artifact has no Engine source record.

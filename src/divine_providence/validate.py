@@ -1,6 +1,6 @@
 """Full-build validation: every subsystem suite, compile checks, adversarial scripts, connections.
 
-Writes provenance/validation_report.json. Exit code 0 only if everything passed.
+A full run writes provenance/validation_report.json. Subset runs use a separate report.
 """
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ import concurrent.futures as cf
 import json
 import platform
 import sys
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from datetime import datetime, timezone
 
 from . import connections, registry, runner
@@ -51,10 +53,14 @@ def ascension_scripts() -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="dp-validate")
-    ap.add_argument("--systems", nargs="*", default=sorted(registry.SYSTEMS))
+    ap.add_argument("--systems", nargs="+", choices=sorted(registry.SYSTEMS), default=sorted(registry.SYSTEMS))
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args(argv)
-    report = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    if len(a.systems) != len(set(a.systems)):
+        ap.error("--systems contains a duplicate system")
+    omitted = sorted(set(registry.SYSTEMS) - set(a.systems))
+    scope = {"full_build": not omitted, "requested": sorted(a.systems), "omitted": omitted}
+    report = {"scope": scope, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "python": sys.version.split()[0], "platform": platform.platform(), "systems": {}}
     with cf.ThreadPoolExecutor(a.workers) as ex:
         futs = {ex.submit(runner.run_system_tests, n): n for n in a.systems}
@@ -75,8 +81,16 @@ def main(argv: list[str] | None = None) -> int:
     report["all_suites_and_compile_ok"] = ok
     report["connections_ok"] = report["connections"]["ok"]
     ok = ok and report["connections_ok"]
-    out = registry.repo_root() / "provenance" / "validation_report.json"
-    out.write_text(json.dumps(report, indent=1, sort_keys=True), encoding="utf-8")
+    name = "validation_report.partial.json" if omitted else "validation_report.json"
+    out = registry.repo_root() / "provenance" / name
+    with NamedTemporaryFile(dir=out.parent, mode="w", encoding="utf-8", delete=False) as tmp:
+        staged = Path(tmp.name)
+        try:
+            json.dump(report, tmp, indent=1, sort_keys=True)
+            tmp.close()
+            staged.replace(out)
+        finally:
+            staged.unlink(missing_ok=True)
     total = sum(v["counts"].get("passed", 0) for v in report["systems"].values())
     print(f"suites+compile: {'OK' if ok else 'FAILED'}  total passed tests: {total}  connections: "
           f"{'OK' if report['connections_ok'] else 'see report'}  -> {out}")
