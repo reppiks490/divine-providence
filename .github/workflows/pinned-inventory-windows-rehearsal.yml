@@ -1,0 +1,75 @@
+name: Pinned Divine inventory Windows rehearsal
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pinned-inventory-windows-rehearsal.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the reviewed offline rehearsal
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: reppiks490/icarus-owner-actions
+          ref: 24f23af9b325699b940fd508e419f918e1724b83 # Owner Actions PR 181
+          path: reader
+          persist-credentials: false
+
+      - name: Check out the pinned native Icarus listener
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: reppiks490/Icarus
+          ref: 792bc0281b8aa6dbc94b0d7b2039edf70b7de393
+          path: core
+          sparse-checkout: icarus_engine
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+
+      - name: Acquire only the pinned inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C core archive --format=zip HEAD icarus_engine >/dev/null
+          python -m pip install tzdata==2025.2
+          mkdir -p inputs
+          endpoint='repos/reppiks490/divine-providence/actions/artifacts/16190802518'
+          gh api "$endpoint" > inputs/artifact.json
+          gh api "$endpoint/zip" > inputs/inventory.zip
+          printf '%s  %s\n' \
+            ca7a08d219a7cc912af7b0bd0518f73fec7da9e7649e068ef7debb6cf6765ac2 \
+            inputs/inventory.zip | sha256sum --check
+
+      - name: Rehearse twice offline and compare with the Linux receipt
+        working-directory: reader
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m coordination_fabric.native_inventory_rehearsal \
+            ../inputs/inventory.zip ../inputs/artifact.json --icarus-root ../core > ../receipt.json
+          python -m coordination_fabric.native_inventory_rehearsal \
+            ../inputs/inventory.zip ../inputs/artifact.json --icarus-root ../core > ../repeat.json
+          cmp ../receipt.json ../repeat.json
+          printf '%s  %s\n' \
+            c05e5c3adf29c0f51c5e90dde892da266a375bbd75f2b3f0158fa3c87fe061cc \
+            ../receipt.json | sha256sum --check
+
+      - name: Retain only the deterministic receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pinned-divine-native-windows-receipt
+          path: receipt.json
+          if-no-files-found: error
+          retention-days: 14
