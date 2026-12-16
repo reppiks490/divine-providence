@@ -1,24 +1,24 @@
 # ICARUS research brief
 
-Latest cycle: **complete** at 2026-12-15T01:32:34.350696Z
+Latest cycle: **complete** at 2026-12-16T02:17:41.934455Z
 
-Memory holds 120 source/protocol experiments: 111 rejected, 7 development watch, 2 unsuitable sources, 0 interrupted computations.
+Memory holds 122 source/protocol experiments: 113 rejected, 7 development watch, 2 unsuitable sources, 0 interrupted computations.
 
-This cycle tested 2 sources; 294 remain queued. 112 exact-context sources were remembered.
+This cycle tested 2 sources; 292 remain queued. 114 exact-context sources were remembered.
 
-166 official announcements retained with first-observation times. Their market effects remain untested.
+167 official announcements retained with first-observation times. Their market effects remain untested.
 
-60 cross-source alignment diagnostics retained. Only exact shared unique timestamps and past row lags are allowed; missing alignment is recorded.
+61 cross-source alignment diagnostics retained. Only exact shared unique timestamps and past row lags are allowed; missing alignment is recorded.
 
 ## Challenges and competing explanations
 
 Lagged bar features compete against training prevalence and four existing model families. A circular-shift control challenges alignment; moving-block uncertainty challenges sampling luck; higher costs challenge friction assumptions; time slices challenge stability; fixed feature ablation challenges dependence on the return family. All reuse development evidence.
 
-- **COMEX_DL_GC1!, 100R 2.csv** — rejected; selected development model: hist_gradient_boosting. Reasons: auc, brier_improvement, fold_pass_rate, selected_model_negative_control_failed, development_block_uncertainty_includes_loss, five_times_cost_stress_failed, development_time_slice_loss, fixed_feature_family_ablation_failed. Source SHA256 `a3f26d789ffd9de0ea661042ab65d98017d452371889b245e118ef66080acd22`.
-- **COMEX_DL_SI1!, 1 4.csv** — rejected; selected development model: logistic. Reasons: brier_improvement, selected_model_negative_control_failed, development_block_uncertainty_includes_loss, five_times_cost_stress_failed, development_time_slice_loss. Source SHA256 `7d5834fdad271cc92b11ae463fcdf5d4ba62b2a687fcaf9d753cca5b73150116`.
+- **SKILLING_US100, 10.csv** — rejected; selected development model: extra_trees. Reasons: selected_model_negative_control_failed, development_block_uncertainty_includes_loss, five_times_cost_stress_failed, development_time_slice_loss. Source SHA256 `758393a66d712e2334fcd96f1183866efef90421c12645b9d2e30b85db350870`.
+- **CBOT_MINI_DL_YM1!, 5.csv** — rejected; selected development model: extra_trees. Reasons: selected_model_negative_control_failed, development_block_uncertainty_includes_loss, development_time_slice_loss. Source SHA256 `7222b65812bd8b39f9bdc8b7254c8684b19da3f841edd53a036dbcf31baea003`.
 
 ## Authority and limits
 
 Historical development paper proxy only. Filename symbol identity is unverified; chart prices are not execution fills. The protected tail is reserved, with no validation, promotion or broker orders. No event-price causality or live engine state is observed. A watch entry is a research lead, not a confirmed edge.
 
-[Cycle evidence](https://github.com/reppiks490/divine-providence/actions/runs/49438786396)
+[Cycle evidence](https://github.com/reppiks490/divine-providence/actions/runs/49699942607)
